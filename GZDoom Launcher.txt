@@ -1,0 +1,991 @@
+@echo off
+chcp 65001 >nul
+setlocal EnableExtensions EnableDelayedExpansion
+title UAC HELLFIRE CORE v1.0 — Cold Iron Edition
+cd /d "%~dp0"
+pushd "%~dp0"
+
+:: ============================================================================
+:: PATHS / DIRECTORIES
+:: ============================================================================
+set "BaseDir=%~dp0"
+set "CfgDir=%BaseDir%Configs"
+set "FlagsFile=%CfgDir%\launcher_flags.ini"
+set "SaveRoot=%BaseDir%Saves"
+set "IWADir=%BaseDir%IWad"
+set "ModsDir=%BaseDir%Mods"
+if not exist "%CfgDir%"  mkdir "%CfgDir%"
+if not exist "%SaveRoot%" mkdir "%SaveRoot%"
+
+:: ============================================================================
+:: DEFAULT FLAGS (persisted via launcher_flags.ini)
+:: ============================================================================
+set "FULLSCREEN=0"
+set "VID_ADAPTER=2"
+set "FPS_LIMIT=0"
+set "HOST_PLAYERS=0"
+set "WIN1080=0"
+set "CUSTOM_ARGS="
+
+:: Load persisted flags if present
+call :load_settings
+
+:: ============================================================================
+:: POWER-ON STANDBY (Cold Iron) — first boot goes through full sequence
+:: ============================================================================
+call :standby_screen
+
+:: ============================================================================
+:: FULL BOOT SEQUENCE WRAPPED IN A LABEL (for standby->reboot loop)
+:: ============================================================================
+:BOOT_SEQUENCE
+
+:: Soft phosphor wake (fade-in) before warmup
+call :phosphor_wake
+
+:: CRT WARMUP + rare GLITCHCORE + RANDOM INTRO + SPLASH
+call :crt_warmup
+
+:: 1-in-40 rare corruption event
+set /a glitchChance=%random% %% 40
+if "%glitchChance%"=="0" call :glitchcore_event
+
+:: Random intro (1..13, includes new Reactor Sync)
+set /a introMode=%random% %% 13 + 1
+if %introMode%==1  call :boot_animation
+if %introMode%==2  call :typewriter_animation
+if %introMode%==3  call :bbs_flicker_animation
+if %introMode%==4  call :matrix_boot
+if %introMode%==5  call :hellgate_sequence
+if %introMode%==6  call :uac_startup
+if %introMode%==7  call :uac_hellfire_intro
+if %introMode%==8  call :hellgate_glitch
+if %introMode%==9  call :neural_sync
+if %introMode%==10 call :hell_core_charge
+if %introMode%==11 call :integrity_scan
+if %introMode%==12 call :containment_test
+if %introMode%==13 call :reactor_sync_intro
+
+:: Splash rotation
+call :uac_splash
+
+:: ============================================================================
+:: MAIN MENU LOOP (Amber Ops)
+:: ============================================================================
+set "BIDX=1"
+:MENU_LOOP
+call :render_menu !BIDX!
+choice /c 123456mqZ /n /t 1 /d Z >nul
+set "sel=%errorlevel%"
+
+if "%sel%"=="1" call :select_flash 1 & call :BH  & goto RETURN
+if "%sel%"=="2" call :select_flash 2 & call :BX  & goto RETURN
+if "%sel%"=="3" call :select_flash 3 & call :BD  & goto RETURN
+if "%sel%"=="4" call :select_flash 4 & call :BDII & goto RETURN
+if "%sel%"=="5" call :select_flash 5 & call :BW  & goto RETURN
+if "%sel%"=="6" call :select_flash 6 & call :DI  & goto RETURN
+if "%sel%"=="7" call :crt_flicker_light & goto DEV_MENU
+if "%sel%"=="8" goto EXIT_ALL
+
+:: idle pulse + border color cycle
+call :crt_idle_pulse
+set /a BIDX+=1
+if !BIDX! gtr 5 set "BIDX=1"
+goto MENU_LOOP
+
+:RETURN
+call :crt_flicker_light
+echo.
+echo Returning to Main Menu...
+timeout /t 2 >nul
+goto MENU_LOOP
+
+:: ============================================================================
+:: GAME SECTIONS (STRICT ENFORCED LOAD ORDERS)
+:: ============================================================================
+
+:BH
+set "GameName=Brutal Heretic"
+set "IWAD=%IWADir%\HERETIC.WAD"
+set "Config=%CfgDir%\HERETIC_NZ_OPTIONS.ini"
+set "Save=%SaveRoot%\BrutalHeretic"
+if not exist "%Save%" mkdir "%Save%"
+if not exist "%Config%" if exist "%ModsDir%\BrutalHeretic\HERETIC_NZ_OPTIONS.ini" copy "%ModsDir%\BrutalHeretic\HERETIC_NZ_OPTIONS.ini" "%Config%" >nul
+
+:: ENFORCED ORDER:
+::  1) heretic_gz.pk3
+::  2) mk-episodic-ex[1.1.0].pk3
+::  3) H20MUS.WAD
+::  4) BrutalHereticRPG_V6.1.pk3
+set "FILES="
+if exist "%ModsDir%\BrutalHeretic\heretic_gz.pk3"                  set "FILES=%FILES% "%ModsDir%\BrutalHeretic\heretic_gz.pk3""
+if exist "%ModsDir%\BrutalHeretic\mk-episodic-ex[1.1.0].pk3"       set "FILES=%FILES% "%ModsDir%\BrutalHeretic\mk-episodic-ex[1.1.0].pk3""
+if exist "%ModsDir%\BrutalHeretic\H20MUS.WAD"                      set "FILES=%FILES% "%ModsDir%\BrutalHeretic\H20MUS.WAD""
+if exist "%ModsDir%\BrutalHeretic\BrutalHereticRPG_V6.1.pk3"       set "FILES=%FILES% "%ModsDir%\BrutalHeretic\BrutalHereticRPG_V6.1.pk3""
+call :show_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+call :do_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+exit /b
+
+
+:BX
+set "GameName=Brutal Hexen"
+set "IWAD=%IWADir%\HEXEN.WAD"
+set "Config=%CfgDir%\HEXEN_NZ_OPTIONS.ini"
+set "Save=%SaveRoot%\BrutalHexen"
+if not exist "%Save%" mkdir "%Save%"
+if not exist "%Config%" if exist "%ModsDir%\BrutalHexen\HEXEN_NZ_OPTIONS.ini" copy "%ModsDir%\BrutalHexen\HEXEN_NZ_OPTIONS.ini" "%Config%" >nul
+
+:: ENFORCED ORDER:
+::  1) 3_HEXEN64.WAD
+::  2) hexen_gz.pk3
+::  3) damnums_1.0.2.pk3
+::  4) BrutalHexenRPG_V7.5.pk3
+set "FILES="
+if exist "%ModsDir%\BrutalHexen\3_HEXEN64.WAD"                     set "FILES=%FILES% "%ModsDir%\BrutalHexen\3_HEXEN64.WAD""
+if exist "%ModsDir%\BrutalHexen\hexen_gz.pk3"                      set "FILES=%FILES% "%ModsDir%\BrutalHexen\hexen_gz.pk3""
+if exist "%ModsDir%\BrutalHexen\damnums_1.0.2.pk3"                 set "FILES=%FILES% "%ModsDir%\BrutalHexen\damnums_1.0.2.pk3""
+if exist "%ModsDir%\BrutalHexen\BrutalHexenRPG_V7.5.pk3"           set "FILES=%FILES% "%ModsDir%\BrutalHexen\BrutalHexenRPG_V7.5.pk3""
+call :show_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+call :do_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+exit /b
+
+
+:BD
+set "GameName=Brutal Doom (Ultimate Doom)"
+set "IWAD=%IWADir%\DOOM.WAD"
+set "Config=%CfgDir%\BRUTALDOOM_NZ_OPTIONS.ini"
+set "Save=%SaveRoot%\BrutalDoom"
+if not exist "%Save%" mkdir "%Save%"
+if not exist "%Config%" if exist "%ModsDir%\BrutalDoom\BRUTALDOOM_NZ_OPTIONS.ini" copy "%ModsDir%\BrutalDoom\BRUTALDOOM_NZ_OPTIONS.ini" "%Config%" >nul
+
+:: ENFORCED ORDER:
+::  1) IDKFA\idkfa2024.wad
+::  2) brutalv22test4.pk3
+set "FILES="
+if exist "%ModsDir%\IDKFA\idkfa2024.wad"                           set "FILES=%FILES% "%ModsDir%\IDKFA\idkfa2024.wad""
+if exist "%ModsDir%\BrutalDoom\brutalv22test4.pk3"                 set "FILES=%FILES% "%ModsDir%\BrutalDoom\brutalv22test4.pk3""
+call :show_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+call :do_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+exit /b
+
+
+:BDII
+set "GameName=Brutal Doom II"
+set "IWAD=%IWADir%\DOOMII.WAD"
+set "Config=%CfgDir%\BRUTALDOOMII_NZ_OPTIONS.ini"
+set "Save=%SaveRoot%\BrutalDoomII"
+if not exist "%Save%" mkdir "%Save%"
+if not exist "%Config%" if exist "%ModsDir%\BrutalDoom\BRUTALDOOMII_NZ_OPTIONS.ini" copy "%ModsDir%\BrutalDoom\BRUTALDOOMII_NZ_OPTIONS.ini" "%Config%" >nul
+
+:: ENFORCED ORDER:
+::  1) IDKFA\idkfa2024.wad
+::  2) brutalv22test4.pk3
+set "FILES="
+if exist "%ModsDir%\IDKFA\idkfa2024.wad"                           set "FILES=%FILES% "%ModsDir%\IDKFA\idkfa2024.wad""
+if exist "%ModsDir%\BrutalDoom\brutalv22test4.pk3"                 set "FILES=%FILES% "%ModsDir%\BrutalDoom\brutalv22test4.pk3""
+call :show_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+call :do_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+exit /b
+
+
+:BW
+set "GameName=Brutal Wolfenstein 3D (Doom II)"
+set "IWAD=%IWADir%\DOOMII.WAD"
+set "Config=%CfgDir%\WOLF_NZ_OPTIONS.ini"
+set "Save=%SaveRoot%\BrutalWolf"
+if not exist "%Save%" mkdir "%Save%"
+if not exist "%Config%" if exist "%ModsDir%\BrutalWolf\WOLF_NZ_OPTIONS.ini" copy "%ModsDir%\BrutalWolf\WOLF_NZ_OPTIONS.ini" "%Config%" >nul
+
+:: ENFORCED ORDER:
+::  1) ZMC-BWV7.0.pk3
+set "FILES="
+if exist "%ModsDir%\BrutalWolf\ZMC-BWV7.0.pk3"                     set "FILES=%FILES% "%ModsDir%\BrutalWolf\ZMC-BWV7.0.pk3""
+call :show_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+call :do_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+exit /b
+
+:DI
+set "GameName=Doom Infinite (Doom II)"
+set "IWAD=%IWADir%\DOOMII.WAD"
+set "Config=%CfgDir%\DOOMINFINITE_NZ_OPTIONS.ini"
+set "Save=%SaveRoot%\DoomInfinite"
+if not exist "%Save%" mkdir "%Save%"
+
+:: Copy default config if it doesn’t exist yet
+if not exist "%Config%" if exist "%ModsDir%\DoomInfinite\DOOMINFINITE_NZ_OPTIONS.ini" (
+    copy "%ModsDir%\DoomInfinite\DOOMINFINITE_NZ_OPTIONS.ini" "%Config%" >nul
+)
+
+:: ENFORCED MOD LOAD ORDER
+::  1) DOOM_Infinite_098_PP2_H3.pk3
+set "FILES="
+if exist "%ModsDir%\DoomInfinite\DOOM_Infinite_098_PP2_H3.pk3" (
+    set "FILES=%ModsDir%\DoomInfinite\DOOM_Infinite_098_PP2_H3.pk3"
+)
+
+call :show_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+
+:: Correct argument order for do_launch (GameName, IWAD, Config, Save)
+call :do_launch "%GameName%" "%IWAD%" "%Config%" "%Save%"
+exit /b
+
+:: ============================================================================
+:: UNIVERSAL LAUNCH DISPLAY + EXECUTION
+:: ============================================================================
+
+:show_launch
+setlocal EnableDelayedExpansion
+set "GameName=%~1"
+set "IWAD=%~2"
+set "Config=%~3"
+set "Save=%~4"
+
+call :header "%GameName%"
+color 06
+set "GZDoomExe=%BaseDir%gzdoom.exe"
+
+:: Pretty print table with numbered mods
+set "pad=                       "
+
+echo GZDoom:!pad! "!GZDoomExe!"
+echo IWAD:  !pad! "!IWAD!"
+echo Mods (enforced order):
+set /a n=0
+for %%M in (%FILES%) do (
+    set /a n+=1
+    echo    [!n!] %%~M
+)
+echo Config:!pad! "!Config!"
+echo Saves: !pad! "!Save!"
+echo -----------------------------------------------------
+echo Press any key to ignite...
+call :crt_idle_pulse
+pause >nul
+endlocal
+goto :eof
+
+:do_launch
+setlocal EnableDelayedExpansion
+
+:: --------------------------------------------------------------------
+:: EXPECTED ARGS
+::   %1 = GameName
+::   %2 = IWAD
+::   %3 = Config
+::   %4 = Save
+:: --------------------------------------------------------------------
+
+set "GameName=%~1"
+set "IWAD=%~2"
+set "Config=%~3"
+set "Save=%~4"
+
+:: --- Video Adapter Sanitizer ---
+:: Removes vid_adapter= lines from the config before launch (Heretic/Hexen fix)
+if exist "%Config%" (
+    echo [CLEAN] Removing vid_adapter line from "%Config%"
+    findstr /v /i "vid_adapter" "%Config%" > "%Config%.tmp"
+    move /y "%Config%.tmp" "%Config%" >nul
+)
+
+:: Validate gzdoom and IWAD paths (strip quotes safely)
+for %%I in ("%BaseDir%gzdoom.exe") do set "GZDOOM_CHECK=%%~I"
+for %%J in ("%IWAD%") do set "IWAD_CHECK=%%~J"
+
+if not exist "%GZDOOM_CHECK%" (
+    color 0C & echo ERROR: gzdoom.exe not found! & pause & endlocal & goto :eof
+)
+if not exist "%IWAD_CHECK%" (
+    color 0C & echo ERROR: IWAD not found: %IWAD_CHECK% & pause & endlocal & goto :eof
+)
+
+:: Build extra args from toggles
+set "extraArgs="
+if "%FULLSCREEN%"=="1" (set "extraArgs=-fullscreen") else (set "extraArgs=-window -borderless")
+if defined VID_ADAPTER set "extraArgs=!extraArgs! -vid_adapter %VID_ADAPTER%"
+if "%FPS_LIMIT%"=="1" set "extraArgs=!extraArgs! +vid_maxfps 60"
+if "%WIN1080%"=="1" set "extraArgs=!extraArgs! -width 1920 -height 1080"
+if "%HOST_PLAYERS%" NEQ "0" set "extraArgs=!extraArgs! -host %HOST_PLAYERS%"
+if defined CUSTOM_ARGS if not "%CUSTOM_ARGS%"=="" set "extraArgs=!extraArgs! %CUSTOM_ARGS%"
+
+:: Handoff animation
+color 06
+echo.
+echo [CORE] EXECUTION HANDOFF -> GZDOOM ENGINE
+echo [SYS ] UAC overlay dismounted.
+echo [OK  ] External renderer control transferred.
+call :crt_flicker_medium
+color 07
+
+:: Launch and wait (proper quoting and argument order)
+echo [DEBUG] Launching:
+echo "%BaseDir%gzdoom.exe" -iwad "%IWAD%" -config "%Config%" -savedir "%Save%" -file %FILES% !extraArgs!
+start /wait "" "%BaseDir%gzdoom.exe" -iwad "%IWAD%" -config "%Config%" -savedir "%Save%" -file %FILES% !extraArgs!
+
+endlocal
+goto :eof
+
+:: ============================================================================
+:: DEV MENU (SYS-OPS) — GREEN DIAGNOSTICS
+:: ============================================================================
+:DEV_MENU
+cls
+color 0A
+echo ╔═══════════════════════════════════════════════════╗
+echo ║               UAC SYS-OPS CONFIG MENU            ║
+echo ╚═══════════════════════════════════════════════════╝
+echo [1] Fullscreen:      %FULLSCREEN%
+echo [2] Video Adapter:   %VID_ADAPTER%
+echo [3] FPS Limit 60:    %FPS_LIMIT%
+echo [4] Windowed 1080p:  %WIN1080%
+echo [5] Custom Args:     %CUSTOM_ARGS%
+echo [6] Reset Defaults
+echo [Q] Return to Main Menu
+echo.
+choice /c 123456q /n /m "Select option: "
+set "op=%errorlevel%"
+
+if "%op%"=="7" call :crt_flicker_light & goto MENU_LOOP
+if "%op%"=="6" (
+    call :dev_reset
+    call :save_settings
+    call :crt_feedback "[SYS] Restoring default parameters..."
+    call :crt_reboot_effect
+    goto DEV_MENU
+)
+if "%op%"=="5" (
+    call :flush_input
+    echo.
+    set /p "CUSTOM_ARGS=Enter extra GZDoom args (blank to clear): "
+    call :save_settings
+    call :crt_feedback "[SYS] Custom arguments updated..."
+    call :crt_flicker_medium
+    goto DEV_MENU
+)
+if "%op%"=="4" (
+    call :dev_toggle WIN1080
+    call :save_settings
+    call :crt_feedback "[SYS] Windowed 1080p toggled..."
+    call :crt_flicker_light
+    goto DEV_MENU
+)
+if "%op%"=="3" (
+    call :dev_toggle FPS_LIMIT
+    call :save_settings
+    call :crt_feedback "[SYS] FPS Limit toggled..."
+    call :crt_flicker_light
+    goto DEV_MENU
+)
+if "%op%"=="2" (
+    call :flush_input
+    echo.
+    set /p "VID_ADAPTER=Enter adapter (1-3): "
+    call :save_settings
+    call :crt_feedback "[SYS] Video adapter set to %VID_ADAPTER%..."
+    call :crt_flicker_medium
+    goto DEV_MENU
+)
+if "%op%"=="1" (
+    call :dev_toggle FULLSCREEN
+    call :save_settings
+    call :crt_feedback "[SYS] Fullscreen toggled..."
+    call :crt_flicker_light
+    goto DEV_MENU
+)
+goto DEV_MENU
+
+:dev_toggle
+if "%~1"=="" goto :eof
+setlocal enabledelayedexpansion
+if "!%~1!"=="0" (set "%~1=1") else (set "%~1=0")
+endlocal & set "%~1=%!%~1!%"
+goto :eof
+
+:dev_reset
+set "FULLSCREEN=0"
+set "VID_ADAPTER=2"
+set "FPS_LIMIT=0"
+set "WIN1080=0"
+set "CUSTOM_ARGS="
+goto :eof
+
+:flush_input
+>nul 2>&1 pause
+exit /b
+
+:crt_feedback
+setlocal enabledelayedexpansion
+color 0A
+set "msg=%~1 [OK]"
+<nul set /p =""
+for /l %%i in (0,1,2048) do (
+    set "ch=!msg:~%%i,1!"
+    if "!ch!"=="" goto done_feedback
+    <nul set /p ="!ch!"
+    timeout /t 0 >nul
+)
+:done_feedback
+echo.
+color 0A
+endlocal
+exit /b
+
+:crt_reboot_effect
+cls
+for %%F in (1 2 3 4 5 6 7) do (
+    color 08
+    timeout /t 0 >nul
+    color 0A
+    timeout /t 0 >nul
+)
+color 0C
+echo [CORE] Restarting UAC Configuration Module...
+timeout /t 1 >nul
+echo [DATA] Reinitializing control flags... [OK]
+timeout /t 1 >nul
+echo [SYS ] Rebooting internal subroutines...
+timeout /t 1 >nul
+echo [OK  ] System Online.
+timeout /t 1 >nul
+color 0A
+exit /b
+
+:load_settings
+if not exist "%FlagsFile%" goto :eof
+for /f "usebackq tokens=1,* delims== eol=#" %%A in ("%FlagsFile%") do (
+  if /i "%%A"=="FULLSCREEN" set "FULLSCREEN=%%~B"
+  if /i "%%A"=="VID_ADAPTER" set "VID_ADAPTER=%%~B"
+  if /i "%%A"=="FPS_LIMIT"   set "FPS_LIMIT=%%~B"
+  if /i "%%A"=="WIN1080"     set "WIN1080=%%~B"
+  if /i "%%A"=="CUSTOM_ARGS" set "CUSTOM_ARGS=%%~B"
+)
+goto :eof
+
+:save_settings
+(
+  echo FULLSCREEN=%FULLSCREEN%
+  echo VID_ADAPTER=%VID_ADAPTER%
+  echo FPS_LIMIT=%FPS_LIMIT%
+  echo WIN1080=%WIN1080%
+  echo CUSTOM_ARGS=%CUSTOM_ARGS%
+) > "%FlagsFile%"
+goto :eof
+
+:: ============================================================================
+:: RENDERING / MENUS / HEADERS
+:: ============================================================================
+:render_menu
+:: Amber pulse border
+set "bcol=0E"
+if "%~1"=="1" set "bcol=06"
+if "%~1"=="2" set "bcol=0E"
+if "%~1"=="3" set "bcol=0E"
+if "%~1"=="4" set "bcol=0E"
+if "%~1"=="5" set "bcol=06"
+
+cls
+color !bcol!
+echo ╔═══════════════════════════════════════════════════╗
+echo ║            UAC HELLFIRE CORE TERMINAL            ║
+echo ╚═══════════════════════════════════════════════════╝
+
+color 06
+echo [1]  Brutal Heretic
+echo [2]  Brutal Hexen
+echo [3]  Brutal Doom (Ultimate Doom)
+echo [4]  Brutal Doom II
+echo [5]  Brutal Wolfenstein 3D (Doom II)
+echo [6]  Doom Infinite (Doom II)
+echo.
+echo ──────────────────────────── UAC SYS ────────────────────────────
+echo [M]  System Ops (Diagnostics)
+echo [Q]  Shutdown Terminal
+echo.
+color 06
+echo READY TO ACCEPT COMMAND...
+color 07
+goto :eof
+
+:header
+setlocal EnableDelayedExpansion
+set "text=%~1"
+set "width=51"
+set /a textlen=0
+for /l %%i in (0,1,255) do (
+  if "!text:~%%i,1!"=="" goto :len_done
+  set /a textlen+=1
+)
+:len_done
+set /a spaces=(width - textlen) / 2
+set "pad="
+for /l %%i in (1,1,!spaces!) do set "pad=!pad! "
+cls
+color 06
+echo ╔═══════════════════════════════════════════════════╗
+echo ║!pad!!text!!pad!║
+echo ╚═══════════════════════════════════════════════════╝
+endlocal
+goto :eof
+
+:select_flash
+cls
+color 0E
+echo Launching selection %~1 ...
+timeout /t 1 >nul
+color 06
+goto :eof
+
+:menu_slide_in
+cls
+color 06
+echo ╔═══════════════════════════════════════════════════╗
+echo ║            UAC HELLFIRE CORE TERMINAL            ║
+echo ╚═══════════════════════════════════════════════════╝
+color 07
+goto :eof
+
+:: ============================================================================
+:: CRT ENGINE (shared effects)
+:: ============================================================================
+:crt_idle_pulse
+:: tiny dim/bright tick to sell CRT life
+color 08
+timeout /t 0 >nul
+color 06
+timeout /t 0 >nul
+exit /b
+
+:crt_flicker_light
+for %%F in (1 2) do (
+    color 08
+    timeout /t 0 >nul
+    color 06
+    timeout /t 0 >nul
+)
+exit /b
+
+:crt_flicker_medium
+for %%F in (1 2 3 4) do (
+    color 08
+    timeout /t 0 >nul
+    color 06
+    timeout /t 0 >nul
+)
+exit /b
+
+:crt_flicker_heavy
+for %%F in (1 2 3 4 5 6 7) do (
+    color 08
+    timeout /t 0 >nul
+    color 06
+    timeout /t 0 >nul
+)
+exit /b
+
+:phosphor_wake
+:: subtle fade-in glow as the terminal wakes
+for /l %%i in (1,1,4) do (
+  color 07
+  timeout /t 0 >nul
+  color 08
+  timeout /t 0 >nul
+)
+exit /b
+
+:: ============================================================================
+:: STANDBY / WARMUP / GLITCH / INTROS / SPLASH
+:: ============================================================================
+:standby_screen
+cls
+color 07
+echo UAC CORE TERMINAL-07
+echo HELLFIRE SYSTEM STANDBY
+echo ---------------------------------------
+echo Status: OFFLINE
+echo Awaiting operator input...
+echo.
+echo Press any key to power on...
+for /l %%s in (1,1,6) do (call :standby_pulse)
+pause >nul
+:: ignition flash
+color 0F
+timeout /t 0 >nul
+color 07
+timeout /t 0 >nul
+goto :eof
+
+:standby_pulse
+color 07
+timeout /t 0 >nul
+color 08
+timeout /t 0 >nul
+color 0F
+timeout /t 0 >nul
+color 07
+timeout /t 0 >nul
+exit /b
+
+:crt_warmup
+cls
+color 0F
+echo [CRT] Power grid charging...
+timeout /t 1 >nul
+echo [CRT] Electron guns warming...
+timeout /t 1 >nul
+echo [CRT] Checking phosphor persistence...
+timeout /t 1 >nul
+echo [CRT] Syncing horizontal scan coils...
+timeout /t 1 >nul
+echo [CRT] Vertical retrace timing... [OK]
+timeout /t 1 >nul
+echo [SYS] Display bus initialized. Redirecting to system core...
+call :crt_flicker_heavy
+color 06
+goto :eof
+
+:glitchcore_event
+cls
+setlocal enabledelayedexpansion
+set /a mode=%random% %% 2
+if "%mode%"=="0" goto glitch_subtle
+
+:glitch_chaos
+for /l %%g in (1,1,18) do (
+  set /a c=!random! %% 3
+  if !c! == 0 color 0C
+  if !c! == 1 color 0A
+  if !c! == 2 color 08
+  set "gar=▒░▓█ØΞ†"
+  <nul set /p ="!gar:~0,1!"
+  echo.
+  timeout /t 0 >nul
+)
+color 0C
+echo [!!] SIGNAL LOST
+timeout /t 1 >nul
+color 06
+echo [CORE] Data stream corrupted.
+timeout /t 1 >nul
+echo.
+echo Press any key to attempt manual resynchronization...
+pause >nul
+color 0A
+echo [OK] Recovery subroutine engaged...
+timeout /t 1 >nul
+echo [CORE] Containment field restored.
+timeout /t 1 >nul
+endlocal
+goto :eof
+
+:glitch_subtle
+color 0C
+echo [DATA] Fragment checksum mismatch...
+timeout /t 1 >nul
+echo [CORE] Demonic signal interference... recalibrating...
+timeout /t 1 >nul
+echo [SYS ] Phase coil stabilized... [OK]
+timeout /t 1 >nul
+color 06
+goto :eof
+
+:boot_animation
+cls
+color 0C
+echo [BOOT] Initializing Hellfire Protocol...
+timeout /t 1 >nul
+echo [SYS ] Igniting Plasma Core... [OK]
+timeout /t 1 >nul
+echo [CORE] Demonic Circuits Engaged... [OK]
+timeout /t 1 >nul
+echo [LOAD] Mounting IWADs and Souls... [OK]
+timeout /t 1 >nul
+color 06
+goto :eof
+
+:typewriter_animation
+cls
+color 0E
+call :type_line "> Recompiling gore shaders..."
+call :type_line "> Loading demonic fonts..."
+call :type_line "> Injecting adrenaline serum..."
+call :type_line "> Launch authorization: GRANTED."
+color 06
+goto :eof
+
+:bbs_flicker_animation
+for /l %%i in (1,1,5) do (
+  cls
+  color 0C
+  echo ████████████████████████████████████████████████████████
+  echo ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+  echo ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+  timeout /t 0 >nul
+)
+color 06
+goto :eof
+
+:matrix_boot
+cls
+color 0A
+echo [INIT] System handshake established...
+timeout /t 1 >nul
+echo [BOOT] Spawning digital demons in the data stream...
+timeout /t 1 >nul
+for /l %%a in (1,1,40) do (
+  set /a r=!random! %% 50
+  <nul set /p ="!"
+  for /l %%b in (1,1,!r!) do <nul set /p ="%random:~-1%"
+  echo.
+  timeout /t 0 >nul
+)
+color 06
+goto :eof
+
+:hellgate_sequence
+cls
+color 04
+echo [UAC PROTOCOL 666]
+timeout /t 1 >nul
+echo ^> Opening dimensional rift...
+timeout /t 1 >nul
+echo ^> Breach confirmed. Hell energy containment: FAILED.
+timeout /t 1 >nul
+echo ^> Entities emerging: ██████████████
+timeout /t 1 >nul
+echo ^> Safety overrides disengaged.
+timeout /t 1 >nul
+echo ^> YOU SHOULDN'T BE HERE.
+color 06
+timeout /t 1 >nul
+goto :eof
+
+:uac_startup
+cls
+color 0E
+echo ╔═════════════════════════════════════════════╗
+echo ║         UAC TERMINAL INITIALIZATION         ║
+echo ╚═════════════════════════════════════════════╝
+timeout /t 1 >nul
+echo ^> BIOS Check... OK
+timeout /t 1 >nul
+echo ^> Atmospheric scrubbers... OK
+timeout /t 1 >nul
+echo ^> Power grid... STABLE
+timeout /t 1 >nul
+echo ^> Satellite uplink... ESTABLISHED
+timeout /t 1 >nul
+echo ^> Weapons calibration... COMPLETE
+timeout /t 1 >nul
+echo ^> GZDOOM LAUNCH SYSTEM READY
+color 06
+goto :eof
+
+:uac_hellfire_intro
+cls
+color 0A
+echo [BOOT] Initializing UAC Neural Gore Kernel v6.66...
+timeout /t 1 >nul
+echo [SYS ] Mounting IWADs...
+timeout /t 1 >nul
+echo [SYS ] Scanning Mods directory...
+timeout /t 1 >nul
+echo [GPU ] Binding Vulkan Soul-Accelerator... [OK]
+timeout /t 1 >nul
+echo [CPU ] Engaging Infernal Overdrive... [OK]
+timeout /t 1 >nul
+echo [MEM ] Allocating Soul Fragments... [OK]
+timeout /t 1 >nul
+echo [CORE] Injecting Demonic Subroutines... [OK]
+timeout /t 1 >nul
+echo.
+echo Hell Engine Plasma Core Charging:
+timeout /t 1 >nul
+
+setlocal enabledelayedexpansion
+set "bar="
+for /l %%i in (1,1,30) do (
+    set "bar=!bar!#"
+    if %%i leq 10 (color 0C)
+    if %%i gtr 10 if %%i leq 20 (color 0E)
+    if %%i gtr 20 (color 0A)
+    <nul set /p=" [!bar!]" 
+    timeout /t 0 >nul
+)
+endlocal
+echo.
+color 06
+goto :eof
+
+:reactor_sync_intro
+cls
+color 06
+echo [REACTOR] Synchronizing plasma containment coils...
+timeout /t 1 >nul
+echo [REACTOR] Stabilizing output phase...
+timeout /t 1 >nul
+echo [SYS    ] Hellfire Reactor sync complete. [OK]
+timeout /t 1 >nul
+goto :eof
+
+:hellgate_glitch
+for /l %%i in (1,1,10) do (
+  color 04
+  cls
+  echo Injecting corrupted soul data...
+  timeout /t 0 >nul
+  color 0C
+  cls
+  echo ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+  timeout /t 0 >nul
+  color 0A
+  cls
+  echo █▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█▒░█
+  timeout /t 0 >nul
+)
+color 0C
+echo [!!!] HELLGATE BREACHED — TERMINAL CORRUPTION 99%%
+timeout /t 1 >nul
+echo [!!!] Restoring Control...
+timeout /t 1 >nul
+color 0A
+echo [OK] UAC Neural Core Purged and Stable.
+timeout /t 1 >nul
+color 06
+goto :eof
+
+:neural_sync
+cls
+color 0A
+echo [NEURAL] Synchronizing memory bus...
+timeout /t 1 >nul
+echo [NEURAL] Aligning cognitive registers...
+timeout /t 1 >nul
+echo [OK    ] Neural substrate online.
+color 06
+goto :eof
+
+:hell_core_charge
+cls
+for /l %%p in (1,1,6) do (
+  color 0F
+  timeout /t 0 >nul
+  color 0C
+  timeout /t 0 >nul
+)
+echo [CORE] Charging plasma conduits...
+timeout /t 1 >nul
+echo [OK  ] Core stabilized.
+color 06
+goto :eof
+
+:integrity_scan
+cls
+color 0F
+echo [MEM ] Integrity check...
+timeout /t 1 >nul
+echo [CPU ] Microcode verify...
+timeout /t 1 >nul
+echo [GFX ] Renderer path... OK
+timeout /t 1 >nul
+echo [SYS ] All subsystems operational.
+color 06
+goto :eof
+
+:containment_test
+cls
+color 0E
+echo [TEST] Containment field simulation...
+timeout /t 1 >nul
+color 0C
+echo [WARN] Breach simulated.
+timeout /t 1 >nul
+color 06
+echo [OK  ] Seals restored.
+timeout /t 1 >nul
+goto :eof
+
+:uac_splash
+cls
+color 06
+set /a s=%random% %% 4 + 1
+if %s%==1 echo ╔══════════════════════════════════════════════╗& echo ║  UAC RESEARCH ^& DEVELOPMENT — HELLFIRE NODE  ║& echo ╚══════════════════════════════════════════════╝
+if %s%==2 echo ╔══════════════════════════════════════════════╗& echo ║    UAC TACTICAL NETWORK — MARS FORWARD CMD   ║& echo ╚══════════════════════════════════════════════╝
+if %s%==3 echo ╔══════════════════════════════════════════════╗& echo ║      UAC MAINTENANCE CONTROL — ALPHA SUBSYS  ║& echo ╚══════════════════════════════════════════════╝
+if %s%==4 echo ╔══════════════════════════════════════════════╗& echo ║           UAC CORE TERMINAL — DIVISION 07     ║& echo ╚══════════════════════════════════════════════╝
+timeout /t 1 >nul
+call :menu_slide_in
+goto :eof
+
+:: ============================================================================
+:: TYPE-LINE UTILITY
+:: ============================================================================
+:type_line
+setlocal enabledelayedexpansion
+set "s=%~1"
+<nul set /p =""
+for /l %%i in (0,1,2048) do (
+    set "c=!s:~%%i,1!"
+    if "!c!"=="" goto :done
+    <nul set /p ="!c!"
+    timeout /t 0 >nul
+)
+:done
+echo.
+endlocal
+goto :eof
+
+:EXIT_ALL
+:: =====================================================
+:: SHUTDOWN → STANDBY → REBOOT
+:: =====================================================
+
+:: Shutdown animation (red)
+for /l %%C in (7,-1,0) do (
+  color 0%%C
+  cls
+  echo [SYSTEM] Powering down...
+  timeout /t 0 >nul
+)
+
+color 0C
+echo [CORE] Plasma channels disengaged...
+timeout /t 1 >nul
+echo [SYS ] Data lattice offline...
+timeout /t 1 >nul
+echo [OK  ] Terminal entering standby...
+timeout /t 1 >nul
+
+:: --- STANDBY MODE ---
+cls
+color 07
+echo UAC CORE TERMINAL-07 – STANDBY
+echo ------------------------------------
+echo Status: IDLE
+echo Awaiting operator input...
+echo.
+echo Press any key to power on...
+
+:: Flush any buffered input (prevents instant skip)
+>nul 2>&1 choice /c Y /n /d Y /t 1
+
+:: Wait for user keypress
+pause >nul
+
+:: CRT phosphor flash (wake effect)
+for /l %%f in (1,1,3) do (
+  cls
+  color 0F
+  echo ████████████████████████████████████████████████████████████████████████████████
+  timeout /t 1 >nul
+  cls
+  color 07
+  timeout /t 1 >nul
+)
+
+call :phosphor_wake
+goto BOOT_SEQUENCE
+
+:: ============================================================================
+:: END OF FILE
+:: ============================================================================
+popd
